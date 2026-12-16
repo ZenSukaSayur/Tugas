@@ -91,7 +91,7 @@ class TiketEvent:
         if jumlah_int <= 0:
             raise ValueError("Jumlah tiket harus lebih besar dari 0!")
         if jumlah_int > self._kuota:
-            raise ValueError(f"Kuota tidak cukup! Sisa kuota: {self._kuota}")
+            raise ValueError(f"Kuota tiket tidak cukup! Sisa kuota: {self._kuota}")
         self._kuota -= jumlah_int
 
     # Method dasar yang akan di-override oleh subclass
@@ -136,7 +136,7 @@ class Pembeli:
         self._nama = "" if nama is None else str(nama)       # Protected (#)
         self._no_hp = "" if no_hp is None else str(no_hp)    # Protected (#)
 
-    def lihatInfoEvent(self, daftar_tiket):
+    def lihatInfoEvent(self, daftar_tiket, daftar_merch=None):
         print("\n=== DAFTAR INFO EVENT & KATEGORI TIKET ===")
         if not daftar_tiket:
             print("Belum ada data tiket event tersedia.")
@@ -146,6 +146,14 @@ class Pembeli:
                     f"[{kode}] {tiket._nama_event} | "
                     f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
                     f"Sisa Kuota: {tiket._kuota}"
+                )
+
+        if daftar_merch is not None:
+            print("\n=== DAFTAR STOK & HARGA MERCHANDISE ===")
+            for nama_item, detail in daftar_merch.items():
+                print(
+                    f"- {nama_item} | Harga: Rp{int(detail['harga']):,} | "
+                    f"Sisa Stok: {detail['stok']}"
                 )
         print("==========================================\n")
 
@@ -220,8 +228,29 @@ class OrderTiket:
         self._total_bayar = total
         return self._total_bayar
 
-    def cetak_etiket(self):
+    def cetak_etiket(self, daftar_merch=None, pesanan_merch=None):
+        # 1. Validasi stok merchandise terlebih dahulu sebelum mengurangi kuota tiket
+        if daftar_merch is not None and pesanan_merch:
+            for nama_item, qty in pesanan_merch.items():
+                if nama_item not in daftar_merch:
+                    raise ValueError(f"Merchandise '{nama_item}' tidak tersedia!")
+                if qty > daftar_merch[nama_item]["stok"]:
+                    raise ValueError(
+                        f"Stok {nama_item} tidak cukup! Sisa stok: {daftar_merch[nama_item]['stok']}"
+                    )
+
+        # 2. Kurangi kuota tiket (sekaligus memvalidasi sisa kuota tiket)
         self._tiket.kurangi_kuota(self._jumlah_tiket)
+
+        # 3. Kurangi stok merchandise jika ada pesanan merchandise
+        rincian_merch = "-"
+        if daftar_merch is not None and pesanan_merch:
+            daftar_item_beli = []
+            for nama_item, qty in pesanan_merch.items():
+                daftar_merch[nama_item]["stok"] -= qty
+                daftar_item_beli.append(f"{nama_item} (x{qty})")
+            rincian_merch = ", ".join(daftar_item_beli)
+
         print("\n==========================================")
         print("          E-TICKET KONSER & EVENT         ")
         print("==========================================")
@@ -234,6 +263,7 @@ class OrderTiket:
         elif isinstance(self._tiket, TiketVIP):
             print(f"Nomor Kursi  : {self._tiket._nomor_kursi}")
         print(f"Jumlah Tiket : {self._jumlah_tiket}")
+        print(f"Merchandise  : {rincian_merch}")
         print(f"Metode Bayar : {self._metode_pembayaran}")
         print(f"Total Bayar  : Rp{int(self._total_bayar):,}")
         print("Status       : LUNAS")
@@ -261,6 +291,24 @@ class AdminPengelola:
         print(
             f"[ADMIN {self._nama_admin}] Harga dasar {tiket._nama_event} "
             f"({tiket.__class__.__name__}) diubah menjadi Rp{int(harga_baru):,}"
+        )
+
+    def kelolaStokMerch(self, daftar_merch, nama_merch, tambahan_stok):
+        if daftar_merch is None or nama_merch not in daftar_merch:
+            raise ValueError("Item merchandise tidak ditemukan!")
+        if tambahan_stok is None:
+            raise ValueError("Tambahan stok tidak boleh kosong!")
+        try:
+            stok_int = int(tambahan_stok)
+        except (ValueError, TypeError):
+            raise ValueError("Tambahan stok harus berupa angka bulat!")
+        if stok_int <= 0:
+            raise ValueError("Tambahan stok harus lebih besar dari 0!")
+
+        daftar_merch[nama_merch]["stok"] += stok_int
+        print(
+            f"[ADMIN {self._nama_admin}] Stok {nama_merch} ditambah {stok_int}. "
+            f"Sisa stok: {daftar_merch[nama_merch]['stok']}"
         )
 
     def lihatLaporanTransaksi(self, daftar_order):
