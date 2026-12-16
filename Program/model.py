@@ -4,6 +4,47 @@
 # =====================================================================
 
 import math
+import random
+
+
+def generate_kode_booking(daftar_order=None):
+    """Menghasilkan kode booking acak unik (contoh: TIX-4829) untuk cetak tiket di lokasi."""
+    kode_terpakai = set()
+    if daftar_order is not None:
+        for order in daftar_order:
+            if order is not None and hasattr(order, "_kode_booking"):
+                kode_terpakai.add(order._kode_booking)
+
+    while True:
+        angka_acak = random.randint(1000, 9999)
+        kode_baru = f"TIX-{angka_acak}"
+        if kode_baru not in kode_terpakai:
+            return kode_baru
+
+
+def validasi_no_hp(no_hp):
+    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
+    if no_hp is None:
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    nomor = str(no_hp).strip()
+    if nomor == "":
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    if nomor.startswith("+62"):
+        nomor = "0" + nomor[3:]
+    elif nomor.startswith("62"):
+        nomor = "0" + nomor[2:]
+
+    if not nomor.isdigit():
+        raise ValueError("No. HP harus berupa angka!")
+    if not nomor.startswith("08"):
+        raise ValueError("No. HP harus diawali 08 atau +62!")
+    if len(nomor) < 10 or len(nomor) > 13:
+        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
+
+    return nomor
+
 
 class TiketEvent:
     def __init__(self, nama_event, harga_dasar, kuota):
@@ -105,29 +146,6 @@ class TiketVIP(TiketEvent):
         subtotal = self.get_harga_dasar() + self._biaya_fasilitas
         return subtotal + (subtotal * 0.15)
 
-def validasi_no_hp(no_hp):
-    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
-    if no_hp is None:
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    nomor = str(no_hp).strip()
-    if nomor == "":
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    if nomor.startswith("+62"):
-        nomor = "0" + nomor[3:]
-    elif nomor.startswith("62"):
-        nomor = "0" + nomor[2:]
-
-    if not nomor.isdigit():
-        raise ValueError("No. HP harus berupa angka!")
-    if not nomor.startswith("08"):
-        raise ValueError("No. HP harus diawali 08 atau +62!")
-    if len(nomor) < 10 or len(nomor) > 13:
-        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
-
-    return nomor
-
 
 class Pembeli:
     def __init__(self, nama, no_hp):
@@ -174,7 +192,7 @@ class Pembeli:
                 continue
             if order._pembeli._nama.lower() == self._nama.lower():
                 print(
-                    f"- {order._kode_booking} | {order._tiket.nama_event} "
+                    f"- Kode Booking: {order._kode_booking} | {order._tiket.nama_event} "
                     f"({order._tiket.__class__.__name__} x{order._jumlah_tiket}) | "
                     f"Bayar: {order._metode_pembayaran} | Total: Rp{int(order._total_bayar):,}"
                 )
@@ -264,7 +282,7 @@ class OrderTiket:
         print(f"Merchandise  : {rincian_merch}")
         print(f"Metode Bayar : {self._metode_pembayaran}")
         print(f"Total Bayar  : Rp{int(self._total_bayar):,}")
-        print("Status       : LUNAS")
+        print("Status       : LUNAS (Gunakan Kode Booking untuk cetak tiket di lokasi)")
         print("==========================================\n")
 
 
@@ -351,9 +369,11 @@ if __name__ == "__main__":
 
     p1 = Pembeli("Haidar", "+6281234567890")
     p1.pesanTiket()
-    order_uji = OrderTiket("TIX-UJI", p1, t_reg, 2, "QRIS")
+    kode_uji = generate_kode_booking()
+    order_uji = OrderTiket(kode_uji, p1, t_reg, 2, "QRIS")
 
     print("\n=== UJI SIMULASI OVERLOADING ===")
+    print("Kode Booking Acak        :", kode_uji)
     print("Tanpa tambahan/promo     :", order_uji.hitung_total_bayar())
     print("Hanya merchandise        :", order_uji.hitung_total_bayar(75000))
     print("Hanya diskon promo       :", order_uji.hitung_total_bayar(diskon_promo=30000))

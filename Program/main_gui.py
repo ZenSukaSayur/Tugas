@@ -5,7 +5,15 @@
 
 import tkinter as tk
 from tkinter import messagebox
-from model import TiketReguler, TiketVIP, Pembeli, OrderTiket, AdminPengelola, validasi_no_hp
+from model import (
+    TiketReguler,
+    TiketVIP,
+    Pembeli,
+    OrderTiket,
+    AdminPengelola,
+    validasi_no_hp,
+    generate_kode_booking,
+)
 
 
 # ---------------------------------------------------------------------
@@ -17,7 +25,6 @@ class GuiPembeli:
         self.daftar_tiket = daftar_tiket
         self.daftar_merch = daftar_merch
         self.riwayat_order = riwayat_order
-        self.nomor_urut = len(riwayat_order) + 1
 
         self.root.title("Aplikasi Pembeli - Reservasi Tiket Konser & Event")
         self.root.geometry("475x520")
@@ -109,7 +116,7 @@ class GuiPembeli:
         tk.Button(frame_tombol, text="Lihat Riwayat", command=self.aksi_lihat_riwayat).pack(side="left", padx=5)
 
         # Label Status Ringkas di GUI (Detail dicetak ke Terminal)
-        self.label_hasil = tk.Label(root, text="Detail E-Ticket & Info akan tampil di terminal.", font=("Arial", 9))
+        self.label_hasil = tk.Label(root, text="Detail E-Ticket & Kode Booking akan tampil setelah pesan.", font=("Arial", 9))
         self.label_hasil.grid(row=10, column=0, columnspan=2, pady=5)
 
         # Tombol Keluar GUI untuk Kembali ke Pemilihan Role
@@ -216,7 +223,8 @@ class GuiPembeli:
             pembeli.pesanTiket()
             pembeli.bayar(metode_bayar)
 
-            kode_booking = f"TIX-{self.nomor_urut:03d}"
+            # Generate kode booking acak unik untuk cetak tiket di lokasi
+            kode_booking = generate_kode_booking(self.riwayat_order)
             order = OrderTiket(kode_booking, pembeli, tiket_dipilih, jumlah, metode_bayar)
 
             # Pemanggilan method Overloading pada class OrderTiket
@@ -232,10 +240,15 @@ class GuiPembeli:
             order.cetak_etiket(self.daftar_merch, pesanan_merch)
 
             self.riwayat_order.append(order)
-            self.nomor_urut += 1
 
-            self.label_hasil.config(text=f"Berhasil! Total: Rp{int(total):,} (E-Ticket di terminal)")
-            messagebox.showinfo("Sukses", f"Pemesanan berhasil!\nKode Booking: {kode_booking}")
+            self.label_hasil.config(
+                text=f"Berhasil! Kode Booking: {kode_booking} | Total: Rp{int(total):,}"
+            )
+            messagebox.showinfo(
+                "Sukses",
+                f"Pemesanan berhasil!\n\nKode Booking Anda: {kode_booking}\n"
+                "Simpan kode ini untuk mencetak tiket di lokasi acara.",
+            )
         except ValueError as err:
             messagebox.showerror("Error", str(err))
 
@@ -246,7 +259,8 @@ class GuiPembeli:
             return
         pembeli = Pembeli(nama, "081200000000")
         pembeli.lihatRiwayat(self.riwayat_order)
-        self.label_hasil.config(text=f"Riwayat atas nama {nama} dicetak ke terminal.")
+        self.label_hasil.config(text=f"Riwayat & Kode Booking atas nama {nama} dicetak ke terminal.")
+
 
 # ---------------------------------------------------------------------
 # CLASS GUI 2: KHUSUS ADMIN / PENGELOLA TIKET (TANPA PEMBATAS / LABELFRAME)
