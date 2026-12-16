@@ -3,32 +3,96 @@
 # Logika Backend OOP - Sistem Reservasi Tiket Konser & Event
 # =====================================================================
 
+import math
+
+
+def validasi_no_hp(no_hp):
+    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
+    if no_hp is None:
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    nomor = str(no_hp).strip()
+    if nomor == "":
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    if nomor.startswith("+62"):
+        nomor = "0" + nomor[3:]
+    elif nomor.startswith("62"):
+        nomor = "0" + nomor[2:]
+
+    if not nomor.isdigit():
+        raise ValueError("No. HP harus berupa angka!")
+    if not nomor.startswith("08"):
+        raise ValueError("No. HP harus diawali 08 atau +62!")
+    if len(nomor) < 10 or len(nomor) > 13:
+        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
+
+    return nomor
+
+
 class TiketEvent:
     def __init__(self, nama_event, harga_dasar, kuota):
-        self._nama_event = nama_event            # Protected (#)
-        self._kuota = int(kuota)                 # Protected (#)
-        self.__harga_dasar = float(harga_dasar)  # Private (-)
+        if nama_event is None or str(nama_event).strip() == "":
+            raise ValueError("Nama event tidak boleh kosong!")
+        if harga_dasar is None or kuota is None:
+            raise ValueError("Harga dasar dan kuota tidak boleh kosong!")
 
-    # Getter & Setter resmi untuk atribut Private (__harga_dasar)
+        try:
+            harga_float = float(harga_dasar)
+            kuota_int = int(kuota)
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("Harga dasar dan kuota harus berupa angka valid!")
+
+        if not math.isfinite(harga_float) or harga_float <= 0:
+            raise ValueError("Harga dasar harus angka valid lebih besar dari 0!")
+        if kuota_int < 0:
+            raise ValueError("Kuota tidak boleh negatif!")
+
+        self._nama_event = str(nama_event)       # Protected (#)
+        self._kuota = kuota_int                  # Protected (#)
+        self.__harga_dasar = harga_float         # Private (-)
+
+    # Getter dan Setter resmi untuk atribut Private (__harga_dasar)
     def get_harga_dasar(self):
         return self.__harga_dasar
 
     def set_harga_dasar(self, harga_baru):
-        if harga_baru <= 0:
-            raise ValueError("Harga dasar harus lebih besar dari 0!")
-        self.__harga_dasar = float(harga_baru)
+        if harga_baru is None:
+            raise ValueError("Harga dasar tidak boleh kosong!")
+        try:
+            harga_float = float(harga_baru)
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("Harga dasar harus berupa angka valid!")
+
+        if not math.isfinite(harga_float) or harga_float <= 0:
+            raise ValueError("Harga dasar harus angka valid lebih besar dari 0!")
+        self.__harga_dasar = harga_float
 
     def tambah_kuota(self, jumlah):
-        if jumlah <= 0:
+        if jumlah is None:
+            raise ValueError("Tambahan kuota tidak boleh kosong!")
+        try:
+            jumlah_int = int(jumlah)
+        except (ValueError, TypeError):
+            raise ValueError("Tambahan kuota harus berupa angka bulat!")
+
+        if jumlah_int <= 0:
             raise ValueError("Tambahan kuota harus lebih besar dari 0!")
-        self._kuota += int(jumlah)
+        self._kuota += jumlah_int
 
     def kurangi_kuota(self, jumlah):
-        if jumlah <= 0:
+        if jumlah is None:
+            raise ValueError("Jumlah tiket tidak boleh kosong!")
+        try:
+            jumlah_int = int(jumlah)
+        except (ValueError, TypeError):
+            raise ValueError("Jumlah tiket harus berupa angka bulat!")
+
+        if jumlah_int <= 0:
             raise ValueError("Jumlah tiket harus lebih besar dari 0!")
-        if jumlah > self._kuota:
+        if jumlah_int > self._kuota:
             raise ValueError(f"Kuota tidak cukup! Sisa kuota: {self._kuota}")
-        self._kuota -= int(jumlah)
+        self._kuota -= jumlah_int
 
     # Method dasar yang akan di-override oleh subclass
     def hitung_harga_satuan(self):
@@ -49,8 +113,17 @@ class TiketReguler(TiketEvent):
 class TiketVIP(TiketEvent):
     def __init__(self, nama_event, harga_dasar, kuota, nomor_kursi="VIP-01", biaya_fasilitas=150000):
         super().__init__(nama_event, harga_dasar, kuota)
+        if biaya_fasilitas is None:
+            raise ValueError("Biaya fasilitas tidak boleh kosong!")
+        try:
+            fasilitas_float = float(biaya_fasilitas)
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("Biaya fasilitas harus berupa angka valid!")
+        if not math.isfinite(fasilitas_float) or fasilitas_float < 0:
+            raise ValueError("Biaya fasilitas tidak valid!")
+
         self._nomor_kursi = nomor_kursi          # Protected (#)
-        self._biaya_fasilitas = float(biaya_fasilitas)  # Protected (#)
+        self._biaya_fasilitas = fasilitas_float  # Protected (#)
 
     # Overriding: (harga dasar + biaya fasilitas) + pajak hiburan 15%
     def hitung_harga_satuan(self):
@@ -60,24 +133,26 @@ class TiketVIP(TiketEvent):
 
 class Pembeli:
     def __init__(self, nama, no_hp):
-        self._nama = nama                        # Protected (#)
-        self._no_hp = str(no_hp)                 # Protected (#)
+        self._nama = "" if nama is None else str(nama)       # Protected (#)
+        self._no_hp = "" if no_hp is None else str(no_hp)    # Protected (#)
 
     def lihatInfoEvent(self, daftar_tiket):
         print("\n=== DAFTAR INFO EVENT & KATEGORI TIKET ===")
-        for kode, tiket in daftar_tiket.items():
-            print(
-                f"[{kode}] {tiket._nama_event} | "
-                f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
-                f"Sisa Kuota: {tiket._kuota}"
-            )
+        if not daftar_tiket:
+            print("Belum ada data tiket event tersedia.")
+        else:
+            for kode, tiket in daftar_tiket.items():
+                print(
+                    f"[{kode}] {tiket._nama_event} | "
+                    f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
+                    f"Sisa Kuota: {tiket._kuota}"
+                )
         print("==========================================\n")
 
     def pesanTiket(self):
-        if self._nama.strip() == "" or self._no_hp.strip() == "":
-            raise ValueError("Nama dan No. HP pembeli wajib diisi!")
-        if not self._no_hp.isdigit():
-            raise ValueError("No. HP harus berupa angka!")
+        if self._nama.strip() == "":
+            raise ValueError("Nama pembeli wajib diisi!")
+        self._no_hp = validasi_no_hp(self._no_hp)
         return True
 
     def bayar(self, metode_pembayaran):
@@ -89,6 +164,8 @@ class Pembeli:
         print(f"\n=== RIWAYAT PEMESANAN ({self._nama}) ===")
         ditemukan = False
         for order in daftar_order:
+            if order is None:
+                continue
             if order._pembeli._nama.lower() == self._nama.lower():
                 print(
                     f"- {order._kode_booking} | {order._tiket._nama_event} "
@@ -103,14 +180,29 @@ class Pembeli:
 
 class OrderTiket:
     def __init__(self, kode_booking, pembeli, tiket, jumlah_tiket, metode_pembayaran):
-        self._kode_booking = kode_booking        # Protected (#)
+        if not isinstance(pembeli, Pembeli):
+            raise ValueError("Objek pembeli tidak valid!")
+        if not isinstance(tiket, TiketEvent):
+            raise ValueError("Objek tiket event tidak valid!")
+        if jumlah_tiket is None:
+            raise ValueError("Jumlah tiket tidak boleh kosong!")
+
+        try:
+            jumlah_int = int(jumlah_tiket)
+        except (ValueError, TypeError):
+            raise ValueError("Jumlah tiket harus berupa angka bulat!")
+
+        if jumlah_int <= 0:
+            raise ValueError("Jumlah tiket harus lebih besar dari 0!")
+
+        self._kode_booking = str(kode_booking)   # Protected (#)
         self._pembeli = pembeli                  # Asosiasi ke Pembeli
         self._tiket = tiket                      # Asosiasi ke TiketEvent
-        self._jumlah_tiket = int(jumlah_tiket)   # Protected (#)
+        self._jumlah_tiket = jumlah_int          # Protected (#)
         self._metode_pembayaran = metode_pembayaran  # Protected (#)
         self._total_bayar = 0.0                  # Protected (#)
 
-    # Simulasi Overloading pada Class (seperti tes3.py & tes4.py)
+    # Simulasi Overloading pada Class
     def hitung_total_bayar(self, biaya_merch=None, diskon_promo=None):
         harga_tiket = self._tiket.hitung_harga_satuan() * self._jumlah_tiket
 
@@ -154,12 +246,22 @@ class AdminPengelola:
         self._nama_admin = nama_admin            # Protected (#)
 
     def kelolaKuota(self, tiket, tambahan_kuota):
+        if not isinstance(tiket, TiketEvent):
+            raise ValueError("Objek tiket tidak valid!")
         tiket.tambah_kuota(tambahan_kuota)
-        print(f"[ADMIN {self._nama_admin}] Kuota {tiket.__class__.__name__} ditambah {tambahan_kuota}. Sisa kuota: {tiket._kuota}")
+        print(
+            f"[ADMIN {self._nama_admin}] Kuota {tiket._nama_event} "
+            f"({tiket.__class__.__name__}) ditambah {tambahan_kuota}. Sisa kuota: {tiket._kuota}"
+        )
 
     def ubahHargaTiket(self, tiket, harga_baru):
+        if not isinstance(tiket, TiketEvent):
+            raise ValueError("Objek tiket tidak valid!")
         tiket.set_harga_dasar(harga_baru)
-        print(f"[ADMIN {self._nama_admin}] Harga dasar {tiket.__class__.__name__} diubah menjadi Rp{int(harga_baru):,}")
+        print(
+            f"[ADMIN {self._nama_admin}] Harga dasar {tiket._nama_event} "
+            f"({tiket.__class__.__name__}) diubah menjadi Rp{int(harga_baru):,}"
+        )
 
     def lihatLaporanTransaksi(self, daftar_order):
         print(f"\n=== LAPORAN TRANSAKSI (Admin: {self._nama_admin}) ===")
@@ -167,33 +269,39 @@ class AdminPengelola:
             print("Belum ada transaksi masuk.")
         else:
             total_pendapatan = 0
-            for i, order in enumerate(daftar_order, start=1):
+            nomor = 1
+            for order in daftar_order:
+                if order is None or not isinstance(order, OrderTiket):
+                    continue
                 print(
-                    f"{i}. [{order._kode_booking}] {order._pembeli._nama} - "
-                    f"{order._tiket.__class__.__name__} x{order._jumlah_tiket} "
+                    f"{nomor}. [{order._kode_booking}] {order._pembeli._nama} - "
+                    f"{order._tiket._nama_event} ({order._tiket.__class__.__name__} x{order._jumlah_tiket}) "
                     f"({order._metode_pembayaran}) = Rp{int(order._total_bayar):,}"
                 )
                 total_pendapatan += order._total_bayar
-            print(f"Total Pendapatan: Rp{int(total_pendapatan):,}")
+                nomor += 1
+            if nomor == 1:
+                print("Belum ada transaksi valid.")
+            else:
+                print(f"Total Pendapatan: Rp{int(total_pendapatan):,}")
         print("==========================================\n")
 
 
 # ---------------------------------------------------------------------
-# PENGUJIAN POLIMORFISME (OVERRIDING & OVERLOADING) PADA CLASS (TAHAP 2)
+# PENGUJIAN POLIMORFISME (OVERRIDING & OVERLOADING) PADA CLASS
 # ---------------------------------------------------------------------
 if __name__ == "__main__":
-    # 1. Uji Overriding (seperti tes.py & tes2.py)
-    t_dasar = TiketEvent("Soundfest", 250000, 10)
-    t_reg = TiketReguler("Soundfest", 250000, 10)
-    t_vip = TiketVIP("Soundfest", 250000, 10)
+    t_dasar = TiketEvent("Soundfest Yogyakarta 2026", 250000, 10)
+    t_reg = TiketReguler("Soundfest Yogyakarta 2026", 250000, 10)
+    t_vip = TiketVIP("Soundfest Yogyakarta 2026", 250000, 10)
 
     print("=== UJI METHOD OVERRIDING ===")
     print("Harga TiketEvent (Induk) :", t_dasar.hitung_harga_satuan())
     print("Harga TiketReguler       :", t_reg.hitung_harga_satuan())
     print("Harga TiketVIP           :", t_vip.hitung_harga_satuan())
 
-    # 2. Uji Simulasi Overloading (seperti tes3.py & tes4.py)
-    p1 = Pembeli("Haidar", "08123456789")
+    p1 = Pembeli("Haidar", "+6281234567890")
+    p1.pesanTiket()
     order_uji = OrderTiket("TIX-UJI", p1, t_reg, 2, "QRIS")
 
     print("\n=== UJI SIMULASI OVERLOADING ===")
