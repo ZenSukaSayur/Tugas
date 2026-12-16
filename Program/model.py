@@ -5,31 +5,6 @@
 
 import math
 
-
-def validasi_no_hp(no_hp):
-    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
-    if no_hp is None:
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    nomor = str(no_hp).strip()
-    if nomor == "":
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    if nomor.startswith("+62"):
-        nomor = "0" + nomor[3:]
-    elif nomor.startswith("62"):
-        nomor = "0" + nomor[2:]
-
-    if not nomor.isdigit():
-        raise ValueError("No. HP harus berupa angka!")
-    if not nomor.startswith("08"):
-        raise ValueError("No. HP harus diawali 08 atau +62!")
-    if len(nomor) < 10 or len(nomor) > 13:
-        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
-
-    return nomor
-
-
 class TiketEvent:
     def __init__(self, nama_event, harga_dasar, kuota):
         if nama_event is None or str(nama_event).strip() == "":
@@ -48,7 +23,7 @@ class TiketEvent:
         if kuota_int < 0:
             raise ValueError("Kuota tidak boleh negatif!")
 
-        self._nama_event = str(nama_event)       # Protected (#)
+        self.nama_event = str(nama_event)        # Public (+)
         self._kuota = kuota_int                  # Protected (#)
         self.__harga_dasar = harga_float         # Private (-)
 
@@ -130,6 +105,29 @@ class TiketVIP(TiketEvent):
         subtotal = self.get_harga_dasar() + self._biaya_fasilitas
         return subtotal + (subtotal * 0.15)
 
+def validasi_no_hp(no_hp):
+    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
+    if no_hp is None:
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    nomor = str(no_hp).strip()
+    if nomor == "":
+        raise ValueError("No. HP tidak boleh kosong!")
+
+    if nomor.startswith("+62"):
+        nomor = "0" + nomor[3:]
+    elif nomor.startswith("62"):
+        nomor = "0" + nomor[2:]
+
+    if not nomor.isdigit():
+        raise ValueError("No. HP harus berupa angka!")
+    if not nomor.startswith("08"):
+        raise ValueError("No. HP harus diawali 08 atau +62!")
+    if len(nomor) < 10 or len(nomor) > 13:
+        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
+
+    return nomor
+
 
 class Pembeli:
     def __init__(self, nama, no_hp):
@@ -143,7 +141,7 @@ class Pembeli:
         else:
             for kode, tiket in daftar_tiket.items():
                 print(
-                    f"[{kode}] {tiket._nama_event} | "
+                    f"[{kode}] {tiket.nama_event} | "
                     f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
                     f"Sisa Kuota: {tiket._kuota}"
                 )
@@ -176,7 +174,7 @@ class Pembeli:
                 continue
             if order._pembeli._nama.lower() == self._nama.lower():
                 print(
-                    f"- {order._kode_booking} | {order._tiket._nama_event} "
+                    f"- {order._kode_booking} | {order._tiket.nama_event} "
                     f"({order._tiket.__class__.__name__} x{order._jumlah_tiket}) | "
                     f"Bayar: {order._metode_pembayaran} | Total: Rp{int(order._total_bayar):,}"
                 )
@@ -256,7 +254,7 @@ class OrderTiket:
         print("==========================================")
         print(f"Kode Booking : {self._kode_booking}")
         print(f"Nama Pembeli : {self._pembeli._nama} ({self._pembeli._no_hp})")
-        print(f"Nama Event   : {self._tiket._nama_event}")
+        print(f"Nama Event   : {self._tiket.nama_event}")
         print(f"Kategori     : {self._tiket.__class__.__name__}")
         if isinstance(self._tiket, TiketReguler):
             print(f"Gate Masuk   : {self._tiket._gate_masuk}")
@@ -280,7 +278,7 @@ class AdminPengelola:
             raise ValueError("Objek tiket tidak valid!")
         tiket.tambah_kuota(tambahan_kuota)
         print(
-            f"[ADMIN {self._nama_admin}] Kuota {tiket._nama_event} "
+            f"[ADMIN {self._nama_admin}] Kuota {tiket.nama_event} "
             f"({tiket.__class__.__name__}) ditambah {tambahan_kuota}. Sisa kuota: {tiket._kuota}"
         )
 
@@ -289,7 +287,7 @@ class AdminPengelola:
             raise ValueError("Objek tiket tidak valid!")
         tiket.set_harga_dasar(harga_baru)
         print(
-            f"[ADMIN {self._nama_admin}] Harga dasar {tiket._nama_event} "
+            f"[ADMIN {self._nama_admin}] Harga dasar {tiket.nama_event} "
             f"({tiket.__class__.__name__}) diubah menjadi Rp{int(harga_baru):,}"
         )
 
@@ -323,7 +321,7 @@ class AdminPengelola:
                     continue
                 print(
                     f"{nomor}. [{order._kode_booking}] {order._pembeli._nama} - "
-                    f"{order._tiket._nama_event} ({order._tiket.__class__.__name__} x{order._jumlah_tiket}) "
+                    f"{order._tiket.nama_event} ({order._tiket.__class__.__name__} x{order._jumlah_tiket}) "
                     f"({order._metode_pembayaran}) = Rp{int(order._total_bayar):,}"
                 )
                 total_pendapatan += order._total_bayar
@@ -343,7 +341,10 @@ if __name__ == "__main__":
     t_reg = TiketReguler("Soundfest Yogyakarta 2026", 250000, 10)
     t_vip = TiketVIP("Soundfest Yogyakarta 2026", 250000, 10)
 
-    print("=== UJI METHOD OVERRIDING ===")
+    print("=== UJI ACCESS MODIFIER & OVERRIDING ===")
+    print("Public nama_event        :", t_reg.nama_event)
+    print("Protected _kuota         :", t_reg._kuota)
+    print("Private __harga_dasar    :", t_reg.get_harga_dasar())
     print("Harga TiketEvent (Induk) :", t_dasar.hitung_harga_satuan())
     print("Harga TiketReguler       :", t_reg.hitung_harga_satuan())
     print("Harga TiketVIP           :", t_vip.hitung_harga_satuan())
