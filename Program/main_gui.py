@@ -11,7 +11,6 @@ from model import (
     Pembeli,
     OrderTiket,
     AdminPengelola,
-    validasi_no_hp,
     generate_kode_booking,
 )
 
@@ -72,7 +71,7 @@ class GuiPembeli:
         tk.Radiobutton(frame_kat, text="Tiket Reguler", variable=self.kategori, value="REG").pack(anchor="w")
         tk.Radiobutton(frame_kat, text="Tiket VIP", variable=self.kategori, value="VIP").pack(anchor="w")
 
-        # Pemilihan Merchandise: Checkbox + Kolom Jumlah (Bisa beli > 1 item)
+        # Pemilihan Merchandise: Checkbox + Kolom Jumlah
         tk.Label(root, text="Merchandise:").grid(row=6, column=0, sticky="nw", padx=15, pady=5)
         self.merch_kaos = tk.IntVar()
         self.merch_lanyard = tk.IntVar()
@@ -115,8 +114,10 @@ class GuiPembeli:
         tk.Button(frame_tombol, text="Pesan & Bayar", command=self.aksi_pesan_tiket).pack(side="left", padx=5)
         tk.Button(frame_tombol, text="Lihat Riwayat", command=self.aksi_lihat_riwayat).pack(side="left", padx=5)
 
-        # Label Status Ringkas di GUI (Detail dicetak ke Terminal)
-        self.label_hasil = tk.Label(root, text="Detail E-Ticket & Kode Booking akan tampil setelah pesan.", font=("Arial", 9))
+        # Label Status Ringkas di GUI
+        self.label_hasil = tk.Label(
+            root, text="Detail E-Ticket & Kode Booking akan tampil setelah pesan.", font=("Arial", 9)
+        )
         self.label_hasil.grid(row=10, column=0, columnspan=2, pady=5)
 
         # Tombol Keluar GUI untuk Kembali ke Pemilihan Role
@@ -129,9 +130,7 @@ class GuiPembeli:
 
     def _ambil_tiket_terpilih(self):
         key = f"{self.event_pilihan.get()} - {self.kategori.get()}"
-        if key in self.daftar_tiket:
-            return self.daftar_tiket[key]
-        return self.daftar_tiket[self.kategori.get()]
+        return self.daftar_tiket[key]
 
     def aksi_info_event(self):
         pembeli = Pembeli("Pengunjung", "081200000000")
@@ -140,22 +139,26 @@ class GuiPembeli:
 
     def aksi_pesan_tiket(self):
         nama = self.entry_nama.get().strip()
-        no_hp_raw = self.entry_hp.get().strip()
+        no_hp = self.entry_hp.get().strip()
+        jumlah_teks = self.entry_jumlah.get().strip()
 
+        # Validasi Input Kosong
         if nama == "":
             messagebox.showerror("Error", "Nama Pembeli tidak boleh kosong!")
             return
-
-        # Validasi No. HP Indonesia (10-13 digit, awalan 08 / +62 / 62)
-        try:
-            no_hp_valid = validasi_no_hp(no_hp_raw)
-        except ValueError as err:
-            messagebox.showerror("Error", str(err))
+        if no_hp == "":
+            messagebox.showerror("Error", "No. HP tidak boleh kosong!")
+            return
+        if not no_hp.isdigit():
+            messagebox.showerror("Error", "No. HP harus berupa angka!")
+            return
+        if jumlah_teks == "":
+            messagebox.showerror("Error", "Jumlah tiket tidak boleh kosong!")
             return
 
-        # Validasi Jumlah Tiket Wajib Angka
+        # Validasi Input Angka dengan try-except
         try:
-            jumlah = int(self.entry_jumlah.get())
+            jumlah = int(jumlah_teks)
         except ValueError:
             messagebox.showerror("Error", "Jumlah tiket harus berupa angka!")
             return
@@ -164,20 +167,19 @@ class GuiPembeli:
             messagebox.showerror("Error", "Jumlah tiket harus lebih besar dari 0!")
             return
 
-        # Ambil Tiket (Tangani KeyError jika kategori/event tidak ditemukan)
-        try:
-            tiket_dipilih = self._ambil_tiket_terpilih()
-        except KeyError:
-            messagebox.showerror("Error", "Kategori atau event tiket tidak ditemukan!")
-            return
+        tiket_dipilih = self._ambil_tiket_terpilih()
 
         # Validasi dan Hitung Merchandise (Checkbox + Qty)
         pesanan_merch = {}
         biaya_merch = 0
 
         if self.merch_kaos.get() == 1:
+            qty_kaos_teks = self.entry_qty_kaos.get().strip()
+            if qty_kaos_teks == "":
+                messagebox.showerror("Error", "Jumlah Kaos Konser tidak boleh kosong!")
+                return
             try:
-                qty_kaos = int(self.entry_qty_kaos.get())
+                qty_kaos = int(qty_kaos_teks)
             except ValueError:
                 messagebox.showerror("Error", "Jumlah Kaos Konser harus berupa angka!")
                 return
@@ -188,8 +190,12 @@ class GuiPembeli:
             biaya_merch += self.daftar_merch["Kaos Konser"]["harga"] * qty_kaos
 
         if self.merch_lanyard.get() == 1:
+            qty_lanyard_teks = self.entry_qty_lanyard.get().strip()
+            if qty_lanyard_teks == "":
+                messagebox.showerror("Error", "Jumlah Lanyard & Stiker tidak boleh kosong!")
+                return
             try:
-                qty_lanyard = int(self.entry_qty_lanyard.get())
+                qty_lanyard = int(qty_lanyard_teks)
             except ValueError:
                 messagebox.showerror("Error", "Jumlah Lanyard & Stiker harus berupa angka!")
                 return
@@ -219,12 +225,12 @@ class GuiPembeli:
         metode_bayar = self.metode.get()
 
         try:
-            pembeli = Pembeli(nama, no_hp_valid)
+            pembeli = Pembeli(nama, no_hp)
             pembeli.pesanTiket()
             pembeli.bayar(metode_bayar)
 
-            # Generate kode booking acak unik untuk cetak tiket di lokasi
-            kode_booking = generate_kode_booking(self.riwayat_order)
+            # Generate kode booking acak untuk cetak tiket di lokasi
+            kode_booking = generate_kode_booking()
             order = OrderTiket(kode_booking, pembeli, tiket_dipilih, jumlah, metode_bayar)
 
             # Pemanggilan method Overloading pada class OrderTiket
@@ -238,7 +244,6 @@ class GuiPembeli:
                 total = order.hitung_total_bayar()
 
             order.cetak_etiket(self.daftar_merch, pesanan_merch)
-
             self.riwayat_order.append(order)
 
             self.label_hasil.config(
@@ -255,7 +260,7 @@ class GuiPembeli:
     def aksi_lihat_riwayat(self):
         nama = self.entry_nama.get().strip()
         if nama == "":
-            messagebox.showerror("Error", "Isi Nama Pembeli terlebih dahulu untuk cek riwayat!")
+            messagebox.showerror("Error", "Nama Pembeli tidak boleh kosong untuk cek riwayat!")
             return
         pembeli = Pembeli(nama, "081200000000")
         pembeli.lihatRiwayat(self.riwayat_order)
@@ -263,7 +268,7 @@ class GuiPembeli:
 
 
 # ---------------------------------------------------------------------
-# CLASS GUI 2: KHUSUS ADMIN / PENGELOLA TIKET (TANPA PEMBATAS / LABELFRAME)
+# CLASS GUI 2: KHUSUS ADMIN / PENGELOLA TIKET
 # ---------------------------------------------------------------------
 class GuiPengelola:
     def __init__(self, root, admin, daftar_tiket, daftar_merch, riwayat_order):
@@ -348,45 +353,51 @@ class GuiPengelola:
 
     def _ambil_tiket_terpilih(self):
         key = f"{self.event_pilihan.get()} - {self.kategori.get()}"
-        if key in self.daftar_tiket:
-            return self.daftar_tiket[key]
-        return self.daftar_tiket[self.kategori.get()]
+        return self.daftar_tiket[key]
 
     def aksi_tambah_kuota(self):
+        kuota_teks = self.entry_kuota.get().strip()
+        if kuota_teks == "":
+            messagebox.showerror("Error", "Tambahan kuota tidak boleh kosong!")
+            return
         try:
-            tambahan = int(self.entry_kuota.get())
+            tambahan = int(kuota_teks)
             tiket_dipilih = self._ambil_tiket_terpilih()
             self.admin.kelolaKuota(tiket_dipilih, tambahan)
             self.entry_kuota.delete(0, tk.END)
             self.label_status.config(text=f"Kuota tiket berhasil ditambah (+{tambahan}).")
             messagebox.showinfo("Sukses", "Kuota tiket berhasil diperbarui!")
-        except KeyError:
-            messagebox.showerror("Error", "Kategori atau event tiket tidak ditemukan!")
-        except (ValueError, OverflowError) as err:
+        except ValueError as err:
             messagebox.showerror("Error", f"Input kuota tidak valid: {err}")
 
     def aksi_ubah_harga(self):
+        harga_teks = self.entry_harga.get().strip()
+        if harga_teks == "":
+            messagebox.showerror("Error", "Harga dasar baru tidak boleh kosong!")
+            return
         try:
-            harga_baru = float(self.entry_harga.get())
+            harga_baru = float(harga_teks)
             tiket_dipilih = self._ambil_tiket_terpilih()
             self.admin.ubahHargaTiket(tiket_dipilih, harga_baru)
             self.entry_harga.delete(0, tk.END)
             self.label_status.config(text=f"Harga dasar baru: Rp{int(harga_baru):,}")
             messagebox.showinfo("Sukses", "Harga dasar tiket berhasil diubah!")
-        except KeyError:
-            messagebox.showerror("Error", "Kategori atau event tiket tidak ditemukan!")
-        except (ValueError, OverflowError) as err:
+        except ValueError as err:
             messagebox.showerror("Error", f"Input harga tidak valid: {err}")
 
     def aksi_tambah_stok_merch(self):
+        stok_teks = self.entry_stok_merch.get().strip()
+        if stok_teks == "":
+            messagebox.showerror("Error", "Tambahan stok tidak boleh kosong!")
+            return
         try:
-            tambahan = int(self.entry_stok_merch.get())
+            tambahan = int(stok_teks)
             item_dipilih = self.merch_pilihan.get()
             self.admin.kelolaStokMerch(self.daftar_merch, item_dipilih, tambahan)
             self.entry_stok_merch.delete(0, tk.END)
             self.label_status.config(text=f"Stok {item_dipilih} berhasil ditambah (+{tambahan}).")
             messagebox.showinfo("Sukses", f"Stok {item_dipilih} berhasil diperbarui!")
-        except (ValueError, OverflowError) as err:
+        except ValueError as err:
             messagebox.showerror("Error", f"Input stok tidak valid: {err}")
 
     def aksi_cek_info(self):
@@ -424,11 +435,7 @@ if __name__ == "__main__":
         print("2. Pengelola Tiket (Admin)")
         print("3. Keluar Program")
 
-        try:
-            pilihan_role = input("Masukkan pilihan (1/2/3): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\nProgram dihentikan.")
-            break
+        pilihan_role = input("Masukkan pilihan (1/2/3): ").strip()
 
         if pilihan_role == "1":
             print("Membuka antarmuka Pembeli...")

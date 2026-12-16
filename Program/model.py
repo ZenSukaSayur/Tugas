@@ -3,64 +3,26 @@
 # Logika Backend OOP - Sistem Reservasi Tiket Konser & Event
 # =====================================================================
 
-import math
 import random
 
 
-def generate_kode_booking(daftar_order=None):
-    """Menghasilkan kode booking acak unik (contoh: TIX-4829) untuk cetak tiket di lokasi."""
-    kode_terpakai = set()
-    if daftar_order is not None:
-        for order in daftar_order:
-            if order is not None and hasattr(order, "_kode_booking"):
-                kode_terpakai.add(order._kode_booking)
-
-    while True:
-        angka_acak = random.randint(1000, 9999)
-        kode_baru = f"TIX-{angka_acak}"
-        if kode_baru not in kode_terpakai:
-            return kode_baru
-
-
-def validasi_no_hp(no_hp):
-    """Validasi nomor seluler Indonesia: awalan 08 / +62 / 62, panjang 10-13 digit."""
-    if no_hp is None:
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    nomor = str(no_hp).strip()
-    if nomor == "":
-        raise ValueError("No. HP tidak boleh kosong!")
-
-    if nomor.startswith("+62"):
-        nomor = "0" + nomor[3:]
-    elif nomor.startswith("62"):
-        nomor = "0" + nomor[2:]
-
-    if not nomor.isdigit():
-        raise ValueError("No. HP harus berupa angka!")
-    if not nomor.startswith("08"):
-        raise ValueError("No. HP harus diawali 08 atau +62!")
-    if len(nomor) < 10 or len(nomor) > 13:
-        raise ValueError("Panjang No. HP harus 10 sampai 13 digit!")
-
-    return nomor
+def generate_kode_booking():
+    """Menghasilkan kode booking acak (contoh: TIX-4829) untuk cetak tiket di lokasi."""
+    return f"TIX-{random.randint(1000, 9999)}"
 
 
 class TiketEvent:
     def __init__(self, nama_event, harga_dasar, kuota):
         if nama_event is None or str(nama_event).strip() == "":
             raise ValueError("Nama event tidak boleh kosong!")
-        if harga_dasar is None or kuota is None:
+        if harga_dasar is None or str(harga_dasar).strip() == "" or kuota is None or str(kuota).strip() == "":
             raise ValueError("Harga dasar dan kuota tidak boleh kosong!")
 
-        try:
-            harga_float = float(harga_dasar)
-            kuota_int = int(kuota)
-        except (ValueError, TypeError, OverflowError):
-            raise ValueError("Harga dasar dan kuota harus berupa angka valid!")
+        harga_float = float(harga_dasar)
+        kuota_int = int(kuota)
 
-        if not math.isfinite(harga_float) or harga_float <= 0:
-            raise ValueError("Harga dasar harus angka valid lebih besar dari 0!")
+        if harga_float <= 0:
+            raise ValueError("Harga dasar harus lebih besar dari 0!")
         if kuota_int < 0:
             raise ValueError("Kuota tidak boleh negatif!")
 
@@ -73,37 +35,25 @@ class TiketEvent:
         return self.__harga_dasar
 
     def set_harga_dasar(self, harga_baru):
-        if harga_baru is None:
+        if harga_baru is None or str(harga_baru).strip() == "":
             raise ValueError("Harga dasar tidak boleh kosong!")
-        try:
-            harga_float = float(harga_baru)
-        except (ValueError, TypeError, OverflowError):
-            raise ValueError("Harga dasar harus berupa angka valid!")
-
-        if not math.isfinite(harga_float) or harga_float <= 0:
-            raise ValueError("Harga dasar harus angka valid lebih besar dari 0!")
+        harga_float = float(harga_baru)
+        if harga_float <= 0:
+            raise ValueError("Harga dasar harus lebih besar dari 0!")
         self.__harga_dasar = harga_float
 
     def tambah_kuota(self, jumlah):
-        if jumlah is None:
+        if jumlah is None or str(jumlah).strip() == "":
             raise ValueError("Tambahan kuota tidak boleh kosong!")
-        try:
-            jumlah_int = int(jumlah)
-        except (ValueError, TypeError):
-            raise ValueError("Tambahan kuota harus berupa angka bulat!")
-
+        jumlah_int = int(jumlah)
         if jumlah_int <= 0:
             raise ValueError("Tambahan kuota harus lebih besar dari 0!")
         self._kuota += jumlah_int
 
     def kurangi_kuota(self, jumlah):
-        if jumlah is None:
+        if jumlah is None or str(jumlah).strip() == "":
             raise ValueError("Jumlah tiket tidak boleh kosong!")
-        try:
-            jumlah_int = int(jumlah)
-        except (ValueError, TypeError):
-            raise ValueError("Jumlah tiket harus berupa angka bulat!")
-
+        jumlah_int = int(jumlah)
         if jumlah_int <= 0:
             raise ValueError("Jumlah tiket harus lebih besar dari 0!")
         if jumlah_int > self._kuota:
@@ -129,14 +79,11 @@ class TiketReguler(TiketEvent):
 class TiketVIP(TiketEvent):
     def __init__(self, nama_event, harga_dasar, kuota, nomor_kursi="VIP-01", biaya_fasilitas=150000):
         super().__init__(nama_event, harga_dasar, kuota)
-        if biaya_fasilitas is None:
+        if biaya_fasilitas is None or str(biaya_fasilitas).strip() == "":
             raise ValueError("Biaya fasilitas tidak boleh kosong!")
-        try:
-            fasilitas_float = float(biaya_fasilitas)
-        except (ValueError, TypeError, OverflowError):
-            raise ValueError("Biaya fasilitas harus berupa angka valid!")
-        if not math.isfinite(fasilitas_float) or fasilitas_float < 0:
-            raise ValueError("Biaya fasilitas tidak valid!")
+        fasilitas_float = float(biaya_fasilitas)
+        if fasilitas_float < 0:
+            raise ValueError("Biaya fasilitas tidak boleh negatif!")
 
         self._nomor_kursi = nomor_kursi          # Protected (#)
         self._biaya_fasilitas = fasilitas_float  # Protected (#)
@@ -149,20 +96,17 @@ class TiketVIP(TiketEvent):
 
 class Pembeli:
     def __init__(self, nama, no_hp):
-        self._nama = "" if nama is None else str(nama)       # Protected (#)
-        self._no_hp = "" if no_hp is None else str(no_hp)    # Protected (#)
+        self._nama = "" if nama is None else str(nama).strip()       # Protected (#)
+        self._no_hp = "" if no_hp is None else str(no_hp).strip()    # Protected (#)
 
     def lihatInfoEvent(self, daftar_tiket, daftar_merch=None):
         print("\n=== DAFTAR INFO EVENT & KATEGORI TIKET ===")
-        if not daftar_tiket:
-            print("Belum ada data tiket event tersedia.")
-        else:
-            for kode, tiket in daftar_tiket.items():
-                print(
-                    f"[{kode}] {tiket.nama_event} | "
-                    f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
-                    f"Sisa Kuota: {tiket._kuota}"
-                )
+        for kode, tiket in daftar_tiket.items():
+            print(
+                f"[{kode}] {tiket.nama_event} | "
+                f"Harga Satuan: Rp{int(tiket.hitung_harga_satuan()):,} | "
+                f"Sisa Kuota: {tiket._kuota}"
+            )
 
         if daftar_merch is not None:
             print("\n=== DAFTAR STOK & HARGA MERCHANDISE ===")
@@ -174,9 +118,12 @@ class Pembeli:
         print("==========================================\n")
 
     def pesanTiket(self):
-        if self._nama.strip() == "":
-            raise ValueError("Nama pembeli wajib diisi!")
-        self._no_hp = validasi_no_hp(self._no_hp)
+        if self._nama == "":
+            raise ValueError("Nama pembeli tidak boleh kosong!")
+        if self._no_hp == "":
+            raise ValueError("No. HP tidak boleh kosong!")
+        if not self._no_hp.isdigit():
+            raise ValueError("No. HP harus berupa angka!")
         return True
 
     def bayar(self, metode_pembayaran):
@@ -188,8 +135,6 @@ class Pembeli:
         print(f"\n=== RIWAYAT PEMESANAN ({self._nama}) ===")
         ditemukan = False
         for order in daftar_order:
-            if order is None:
-                continue
             if order._pembeli._nama.lower() == self._nama.lower():
                 print(
                     f"- Kode Booking: {order._kode_booking} | {order._tiket.nama_event} "
@@ -204,29 +149,20 @@ class Pembeli:
 
 class OrderTiket:
     def __init__(self, kode_booking, pembeli, tiket, jumlah_tiket, metode_pembayaran):
-        if not isinstance(pembeli, Pembeli):
-            raise ValueError("Objek pembeli tidak valid!")
-        if not isinstance(tiket, TiketEvent):
-            raise ValueError("Objek tiket event tidak valid!")
-        if jumlah_tiket is None:
+        if jumlah_tiket is None or str(jumlah_tiket).strip() == "":
             raise ValueError("Jumlah tiket tidak boleh kosong!")
-
-        try:
-            jumlah_int = int(jumlah_tiket)
-        except (ValueError, TypeError):
-            raise ValueError("Jumlah tiket harus berupa angka bulat!")
-
+        jumlah_int = int(jumlah_tiket)
         if jumlah_int <= 0:
             raise ValueError("Jumlah tiket harus lebih besar dari 0!")
 
-        self._kode_booking = str(kode_booking)   # Protected (#)
-        self._pembeli = pembeli                  # Asosiasi ke Pembeli
-        self._tiket = tiket                      # Asosiasi ke TiketEvent
-        self._jumlah_tiket = jumlah_int          # Protected (#)
+        self._kode_booking = str(kode_booking)       # Protected (#)
+        self._pembeli = pembeli                      # Asosiasi ke Pembeli
+        self._tiket = tiket                          # Asosiasi ke TiketEvent
+        self._jumlah_tiket = jumlah_int              # Protected (#)
         self._metode_pembayaran = metode_pembayaran  # Protected (#)
-        self._total_bayar = 0.0                  # Protected (#)
+        self._total_bayar = 0.0                      # Protected (#)
 
-    # Simulasi Overloading pada Class
+    # Simulasi Overloading pada Class (menggunakan default parameter)
     def hitung_total_bayar(self, biaya_merch=None, diskon_promo=None):
         harga_tiket = self._tiket.hitung_harga_satuan() * self._jumlah_tiket
 
@@ -245,17 +181,15 @@ class OrderTiket:
         return self._total_bayar
 
     def cetak_etiket(self, daftar_merch=None, pesanan_merch=None):
-        # 1. Validasi stok merchandise terlebih dahulu sebelum mengurangi kuota tiket
+        # 1. Validasi stok merchandise sebelum mengurangi kuota tiket
         if daftar_merch is not None and pesanan_merch:
             for nama_item, qty in pesanan_merch.items():
-                if nama_item not in daftar_merch:
-                    raise ValueError(f"Merchandise '{nama_item}' tidak tersedia!")
                 if qty > daftar_merch[nama_item]["stok"]:
                     raise ValueError(
                         f"Stok {nama_item} tidak cukup! Sisa stok: {daftar_merch[nama_item]['stok']}"
                     )
 
-        # 2. Kurangi kuota tiket (sekaligus memvalidasi sisa kuota tiket)
+        # 2. Kurangi kuota tiket (sekaligus cek kecukupan kuota)
         self._tiket.kurangi_kuota(self._jumlah_tiket)
 
         # 3. Kurangi stok merchandise jika ada pesanan merchandise
@@ -292,8 +226,6 @@ class AdminPengelola:
         self._nama_admin = nama_admin            # Protected (#)
 
     def kelolaKuota(self, tiket, tambahan_kuota):
-        if not isinstance(tiket, TiketEvent):
-            raise ValueError("Objek tiket tidak valid!")
         tiket.tambah_kuota(tambahan_kuota)
         print(
             f"[ADMIN {self._nama_admin}] Kuota {tiket.nama_event} "
@@ -301,8 +233,6 @@ class AdminPengelola:
         )
 
     def ubahHargaTiket(self, tiket, harga_baru):
-        if not isinstance(tiket, TiketEvent):
-            raise ValueError("Objek tiket tidak valid!")
         tiket.set_harga_dasar(harga_baru)
         print(
             f"[ADMIN {self._nama_admin}] Harga dasar {tiket.nama_event} "
@@ -310,14 +240,9 @@ class AdminPengelola:
         )
 
     def kelolaStokMerch(self, daftar_merch, nama_merch, tambahan_stok):
-        if daftar_merch is None or nama_merch not in daftar_merch:
-            raise ValueError("Item merchandise tidak ditemukan!")
-        if tambahan_stok is None:
+        if tambahan_stok is None or str(tambahan_stok).strip() == "":
             raise ValueError("Tambahan stok tidak boleh kosong!")
-        try:
-            stok_int = int(tambahan_stok)
-        except (ValueError, TypeError):
-            raise ValueError("Tambahan stok harus berupa angka bulat!")
+        stok_int = int(tambahan_stok)
         if stok_int <= 0:
             raise ValueError("Tambahan stok harus lebih besar dari 0!")
 
@@ -333,21 +258,14 @@ class AdminPengelola:
             print("Belum ada transaksi masuk.")
         else:
             total_pendapatan = 0
-            nomor = 1
-            for order in daftar_order:
-                if order is None or not isinstance(order, OrderTiket):
-                    continue
+            for nomor, order in enumerate(daftar_order, start=1):
                 print(
                     f"{nomor}. [{order._kode_booking}] {order._pembeli._nama} - "
                     f"{order._tiket.nama_event} ({order._tiket.__class__.__name__} x{order._jumlah_tiket}) "
                     f"({order._metode_pembayaran}) = Rp{int(order._total_bayar):,}"
                 )
                 total_pendapatan += order._total_bayar
-                nomor += 1
-            if nomor == 1:
-                print("Belum ada transaksi valid.")
-            else:
-                print(f"Total Pendapatan: Rp{int(total_pendapatan):,}")
+            print(f"Total Pendapatan: Rp{int(total_pendapatan):,}")
         print("==========================================\n")
 
 
@@ -367,7 +285,7 @@ if __name__ == "__main__":
     print("Harga TiketReguler       :", t_reg.hitung_harga_satuan())
     print("Harga TiketVIP           :", t_vip.hitung_harga_satuan())
 
-    p1 = Pembeli("Haidar", "+6281234567890")
+    p1 = Pembeli("Haidar", "081234567890")
     p1.pesanTiket()
     kode_uji = generate_kode_booking()
     order_uji = OrderTiket(kode_uji, p1, t_reg, 2, "QRIS")
